@@ -78,6 +78,9 @@ In **Shopify Admin → Settings → Custom data**:
 ---
 
 ## Testing Checklist
+
+For a beginner-friendly, click-by-click walkthrough (creating a dev store, pasting files, setting up metafields, testing all 4 content types, and checking DevTools overflow), see **[TESTING_GUIDE.md](./TESTING_GUIDE.md)**.
+
 - [ ] Switch `Content type` across **Products**, **Collections**, **Blog articles**, and **Pages** and verify all required fields render properly.
 - [ ] Add **two instances** of `Multipurpose Listing` on the same page with different colors, gaps, and desktop column counts; verify Next/Prev buttons on Section 1 do not scroll Section 2.
 - [ ] Test at Desktop (`>=1024px`), Tablet (`750px–1023px`), and Mobile (`<=749px`) viewports; confirm horizontal swipe works inside the track without causing page-level horizontal scroll (`document.documentElement.scrollWidth <= window.innerWidth`).
