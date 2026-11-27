@@ -1,0 +1,188 @@
+query GetProducts($first: Int!, $after: String, $query: String) {
+  products(first: $first, after: $after, query: $query, sortKey: UPDATED_AT, reverse: true) {
+    edges {
+      cursor
+      node {
+        id
+        title
+        handle
+        description
+        descriptionHtml
+        status
+        vendor
+        productType
+        tags
+        createdAt
+        updatedAt
+        variants(first: 25) {
+          nodes {
+            id
+            title
+            sku
+            price
+            compareAtPrice
+            inventoryQuantity
+            inventoryItem {
+              id
+              tracked
+            }
+          }
+        }
+      }
+    }
+    pageInfo {
+      hasNextPage
+      hasPreviousPage
+      startCursor
+      endCursor
+    }
+  }
+}
+
+query GetProductById($id: ID!) {
+  product(id: $id) {
+    id
+    title
+    handle
+    description
+    descriptionHtml
+    status
+    vendor
+    productType
+    tags
+    createdAt
+    updatedAt
+    variants(first: 25) {
+      nodes {
+        id
+        title
+        sku
+        price
+        compareAtPrice
+        inventoryQuantity
+        inventoryItem {
+          id
+          tracked
+          inventoryLevels(first: 10) {
+            nodes {
+              id
+              location {
+                id
+                name
+              }
+              quantities(names: ["available"]) {
+                name
+                quantity
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation CreateProduct($product: ProductCreateInput!) {
+  productCreate(product: $product) {
+    product {
+      id
+      title
+      handle
+      descriptionHtml
+      status
+      vendor
+      productType
+      tags
+      variants(first: 10) {
+        nodes {
+          id
+          title
+          sku
+          price
+          compareAtPrice
+          inventoryQuantity
+          inventoryItem {
+            id
+            tracked
+          }
+        }
+      }
+    }
+    userErrors {
+      field
+      message
+    }
+  }
+}
+
+mutation UpdateProduct($product: ProductUpdateInput!) {
+  productUpdate(product: $product) {
+    product {
+      id
+      title
+      handle
+      descriptionHtml
+      status
+      vendor
+      productType
+      tags
+      updatedAt
+    }
+    userErrors {
+      field
+      message
+    }
+  }
+}
+
+mutation ProductVariantsBulkCreate(
+  $productId: ID!
+  $variants: [ProductVariantsBulkInput!]!
+  $strategy: ProductVariantsBulkCreateStrategy
+) {
+  productVariantsBulkCreate(productId: $productId, variants: $variants, strategy: $strategy) {
+    product {
+      id
+    }
+    productVariants {
+      id
+      title
+      sku
+      price
+      compareAtPrice
+      inventoryQuantity
+      inventoryItem {
+        id
+        tracked
+      }
+    }
+    userErrors {
+      field
+      message
+    }
+  }
+}
+
+mutation ProductVariantsBulkUpdate($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
+  productVariantsBulkUpdate(productId: $productId, variants: $variants) {
+    product {
+      id
+    }
+    productVariants {
+      id
+      title
+      sku
+      price
+      compareAtPrice
+      inventoryQuantity
+      inventoryItem {
+        id
+        tracked
+      }
+    }
+    userErrors {
+      field
+      message
+    }
+  }
+}

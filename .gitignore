@@ -16,6 +16,9 @@ build/
 coverage/
 .vite/
 
+# Runtime prototype data
+part2-product-api/data/
+
 # Logs & OS files
 logs/
 *.log

@@ -1,0 +1,102 @@
+{
+  "info": {
+    "_postman_id": "a7f2b9d4-8c1e-4d5a-9b3f-202601mcaf02",
+    "name": "mCaffeine Shopify Assignment — Part 2 Product Management API",
+    "description": "Postman collection covering GraphQL-backed product listing (cursor pagination + status filter), creation, updates (pricing/status/inventory), and HMAC-verified products/update webhooks.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4001" },
+    { "key": "productId", "value": "gid://shopify/Product/REPLACE_ME" },
+    { "key": "afterCursor", "value": "" },
+    { "key": "webhookSecret", "value": "replace_with_webhook_secret" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "GET Products (Filtered + Paginated)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/products?limit=10&status=ACTIVE",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "products"],
+          "query": [
+            { "key": "limit", "value": "10" },
+            { "key": "status", "value": "ACTIVE" },
+            { "key": "after", "value": "{{afterCursor}}", "disabled": true }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST Create Product (Single Variant + Inventory)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Naked & Raw Coffee Body Scrub\",\n  \"descriptionHtml\": \"<p>Exfoliating Arabica coffee body scrub.</p>\",\n  \"vendor\": \"mCaffeine\",\n  \"productType\": \"Body Care\",\n  \"tags\": [\"coffee\", \"scrub\", \"bestseller\"],\n  \"status\": \"DRAFT\",\n  \"price\": \"449.00\",\n  \"compareAtPrice\": \"499.00\",\n  \"sku\": \"MCF-SCRUB-100G\",\n  \"inventoryQuantity\": 50\n}"
+        },
+        "url": "{{baseUrl}}/api/products"
+      }
+    },
+    {
+      "name": "PUT Update Product, Price & Inventory Quantity",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Naked & Raw Coffee Body Scrub (Updated)\",\n  \"status\": \"ACTIVE\",\n  \"price\": \"429.00\",\n  \"inventoryQuantity\": 75,\n  \"inventoryReason\": \"correction\"\n}"
+        },
+        "url": "{{baseUrl}}/api/products/{{productId}}"
+      }
+    },
+    {
+      "name": "POST Webhook products/update (Signed HMAC Pre-Request)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const secret = pm.collectionVariables.get('webhookSecret');",
+              "const rawBody = pm.request.body.raw;",
+              "const hash = CryptoJS.HmacSHA256(rawBody, secret);",
+              "const hmacBase64 = CryptoJS.enc.Base64.stringify(hash);",
+              "pm.request.headers.upsert({ key: 'X-Shopify-Hmac-Sha256', value: hmacBase64 });",
+              "pm.request.headers.upsert({ key: 'X-Shopify-Webhook-Id', value: pm.variables.replaceIn('{{$guid}}') });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Shopify-Topic", "value": "products/update" },
+          { "key": "X-Shopify-Shop-Domain", "value": "your-dev-store.myshopify.com" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": 9001001,\n  \"admin_graphql_api_id\": \"gid://shopify/Product/9001001\",\n  \"title\": \"Naked & Raw Coffee Body Scrub\",\n  \"vendor\": \"mCaffeine\",\n  \"product_type\": \"Body Care\",\n  \"status\": \"active\",\n  \"updated_at\": \"2026-11-28T00:00:00Z\",\n  \"variants\": [{ \"id\": 12345, \"price\": \"429.00\" }]\n}"
+        },
+        "url": "{{baseUrl}}/api/webhooks/products-update"
+      }
+    },
+    {
+      "name": "GET Recorded Webhook Events",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/webhooks/events"
+      }
+    }
+  ]
+}

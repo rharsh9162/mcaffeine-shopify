@@ -1,0 +1,78 @@
+query GetLocations($first: Int!) {
+  locations(first: $first) {
+    nodes {
+      id
+      name
+      isActive
+      fulfillsOnlineOrders
+    }
+  }
+}
+
+mutation ActivateInventoryItem(
+  $inventoryItemId: ID!
+  $locationId: ID!
+  $available: Int
+  $idempotencyKey: String!
+) {
+  inventoryActivate(
+    inventoryItemId: $inventoryItemId
+    locationId: $locationId
+    available: $available
+  ) @idempotent(key: $idempotencyKey) {
+    inventoryLevel {
+      id
+      location {
+        id
+        name
+      }
+      quantities(names: ["available"]) {
+        name
+        quantity
+      }
+    }
+    userErrors {
+      field
+      message
+    }
+  }
+}
+
+mutation SetInventoryQuantities($input: InventorySetQuantitiesInput!, $idempotencyKey: String!) {
+  inventorySetQuantities(input: $input) @idempotent(key: $idempotencyKey) {
+    inventoryAdjustmentGroup {
+      createdAt
+      reason
+      referenceDocumentUri
+      changes {
+        name
+        delta
+        quantityAfterChange
+      }
+    }
+    userErrors {
+      code
+      field
+      message
+    }
+  }
+}
+
+mutation AdjustInventoryQuantities($input: InventoryAdjustQuantitiesInput!, $idempotencyKey: String!) {
+  inventoryAdjustQuantities(input: $input) @idempotent(key: $idempotencyKey) {
+    inventoryAdjustmentGroup {
+      createdAt
+      reason
+      referenceDocumentUri
+      changes {
+        name
+        delta
+        quantityAfterChange
+      }
+    }
+    userErrors {
+      field
+      message
+    }
+  }
+}
