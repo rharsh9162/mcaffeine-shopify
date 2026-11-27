@@ -1,9 +1,9 @@
 # mCaffeine — Shopify Technical Assignment
 
-Full-stack Shopify engineering submission covering:
-1. **Part 1 (`part1-theme/`)** — Reusable, multi-instance-safe Shopify Online Store 2.0 Liquid listing section + metafield & Theme Editor configuration.
-2. **Part 2 (`part2-product-api/`)** — Node.js (ESM) + Express backend integrating with Shopify Admin GraphQL API (`2026-01`) for product/inventory CRUD and HMAC-verified idempotent webhooks.
-3. **Part 3 (`part3-master-logs/`)** — Centralized Multi-Store Shopify Activity & Audit Log MVP (PostgreSQL + Node.js/Express + React/Vite dashboard) with UTC-to-IST conversion, actor-attribution transparency, snapshot diffing, and production architecture walkthrough.
+Full-stack Shopify engineering submission covering all three parts of the Candidate Brief:
+1. **[Part 1 (`part1-theme/`)](./part1-theme/README.md)** — Reusable, multi-instance-safe Shopify Online Store 2.0 Liquid listing section + metafield & Theme Editor configuration.
+2. **[Part 2 (`part2-product-api/`)](./part2-product-api/README.md)** — Node.js (ESM) + Express backend integrating with Shopify Admin GraphQL API (`2026-01`) for product/variant/inventory management and HMAC-verified idempotent webhooks.
+3. **[Part 3 (`part3-master-logs/`)](./part3-master-logs/README.md)** — Centralized Multi-Store Shopify Activity & Audit Log MVP (PostgreSQL + Node.js/Express + React/Vite dashboard) with UTC-to-IST conversion, actor-attribution transparency, snapshot diffing, and production architecture walkthrough.
 
 ---
 
@@ -13,24 +13,58 @@ Full-stack Shopify engineering submission covering:
 mcaffeine-shopify/
 ├── README.md
 ├── .gitignore
-├── part1-theme/                  # Part 1: Shopify Theme Section, Snippets, Assets & Config Docs
+├── part1-theme/                  # Part 1: Shopify Theme Section, Snippets, Assets & Guides
+│   ├── sections/multipurpose-listing.liquid
+│   ├── snippets/multipurpose-card.liquid
+│   ├── assets/multipurpose-listing.css
+│   ├── assets/multipurpose-listing.js
+│   ├── docs/index.example.json
+│   ├── README.md
+│   └── TESTING_GUIDE.md
 ├── part2-product-api/            # Part 2: Shopify Admin GraphQL Product & Inventory API
+│   ├── src/
+│   ├── tests/api.test.js
+│   ├── postman/mcaffeine-shopify-part2.postman_collection.json
+│   ├── .env.example
+│   └── README.md
 └── part3-master-logs/            # Part 3: Centralized Multi-Store Audit Log System
-    ├── backend/                  # Express API, PostgreSQL schema/migrations, retry worker
-    ├── dashboard/                # React + Vite + Tailwind centralized audit dashboard
-    └── docs/                     # Architecture diagram, walkthrough Q&A, platform limitations
+    ├── backend/                  # Express API, PostgreSQL schema/migrations, outbox worker, tests
+    ├── dashboard/                # React + Vite + Tailwind CSS audit log dashboard
+    ├── docs/                     # Architecture diagram, walkthrough Q&A, sample payloads
+    └── README.md
 ```
 
 ---
 
-## Tech Stack & API Versions
+## Shopify API Version & Required Scopes
 
-| Component | Technology | Notes |
-| :--- | :--- | :--- |
-| Theme / Storefront | Shopify Liquid, Vanilla JS (Custom Element), Scoped CSS | Online Store 2.0 compatible |
-| Backend Runtime | Node.js `v22+` (JavaScript ESM), Express.js | Clean modular service architecture |
-| Shopify API | Shopify Admin GraphQL API (`2026-01`) | Cursor pagination, inventory item/location mutations, HMAC webhooks |
-| Database (Part 3) | PostgreSQL (`pg` + SQL migrations) | UTC timestamps, outbox/retry table, resource snapshots |
-| Dashboard (Part 3) | React, Vite, Tailwind CSS | IST (`Asia/Kolkata`) display, filters, field diffs, CSV export |
+- **Shopify Admin GraphQL & Webhook API Version:** `2026-01`
+- **Part 2 Required Scopes (Least Privilege):**
+  - `read_products`, `write_products`, `read_inventory`, `write_inventory`, `read_locations`
+- **Part 3 Webhook Topics & Optional Scopes:**
+  - Webhooks: `products/create`, `products/update`, `products/delete`, `collections/create`, `collections/update`, `collections/delete`, `themes/publish`, `themes/update`
+  - Optional GraphQL `events` enrichment scopes: `read_products`, `read_themes`
 
-*(Detailed setup instructions, scopes, `.env.example`, testing steps, and known limitations are maintained in each part's README and updated as each phase is completed.)*
+---
+
+## Quick Verification Commands
+
+```bash
+# Part 2: Run automated API, GraphQL orchestration, retry, HMAC, and idempotency tests
+cd part2-product-api && npm install && npm test
+
+# Part 3 Backend: Run automated normalization, snapshot diff, IST, crypto, CSV, and webhook tests
+cd part3-master-logs/backend && npm install && npm test
+
+# Part 3 Dashboard: Build production React + Vite bundle
+cd part3-master-logs/dashboard && npm install && npm run build
+```
+
+---
+
+## Submission Checklist
+- [x] Part 1 Liquid section, snippet, scoped CSS/JS, template JSON example, and metafield/performance docs
+- [x] Part 2 Node.js GraphQL product/inventory API, `.graphql` operations, Postman collection, `.env.example`, and automated tests
+- [x] Part 3 PostgreSQL schema & migrations, multi-store ingestion + outbox/retry worker, React dashboard, architecture diagram, walkthrough Q&A, and platform limitations matrix
+- [x] Zero live credentials or secrets committed (`.env` gitignored; `.env.example` templates provided)
+- [ ] Capture final Shopify Dev Store screenshots / screen recording (see [part1-theme/TESTING_GUIDE.md](./part1-theme/TESTING_GUIDE.md))
