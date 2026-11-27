@@ -1,0 +1,166 @@
+{% comment %}
+  Snippet: multipurpose-card.liquid
+  Renders a single accessible card for products, collections, blog articles, or pages.
+  Handles missing images, optional fields, and unavailable content gracefully.
+
+  Accepted parameters:
+  - card_type: 'products' | 'collections' | 'articles' | 'pages'
+  - item: Product | Collection | Article | Page drop
+  - show_description: Boolean
+  - custom_image: Image drop (optional override, primarily for pages)
+  - custom_excerpt: String (optional override, primarily for pages)
+  - block_attributes: String (optional {{ block.shopify_attributes }})
+{% endcomment %}
+
+{%- liquid
+  assign card_title = ''
+  assign card_url = ''
+  assign card_image = null
+  assign card_excerpt = ''
+  assign card_badge = ''
+  assign card_meta = ''
+  assign is_available = true
+
+  case card_type
+    when 'products'
+      assign card_title = item.title
+      assign card_url = item.url
+      assign card_image = item.featured_image | default: item.featured_media.preview_image
+      assign card_badge = item.metafields.custom.highlight_badge.value | default: item.metafields.custom.highlight_badge
+      if item.available == false
+        assign is_available = false
+      endif
+    when 'collections'
+      assign card_title = item.title
+      assign card_url = item.url
+      assign card_image = item.image | default: item.products.first.featured_image
+      assign card_meta = item.metafields.custom.tagline.value | default: item.metafields.custom.tagline
+      if show_description
+        if card_meta != blank
+          assign card_excerpt = card_meta
+        elsif item.description != blank
+          assign card_excerpt = item.description | strip_html | truncatewords: 20
+        endif
+      endif
+    when 'articles'
+      assign card_title = item.title
+      assign card_url = item.url
+      assign card_image = item.image
+      assign card_meta = item.published_at | date: '%b %d, %Y'
+      if show_description
+        if item.excerpt != blank
+          assign card_excerpt = item.excerpt | strip_html | truncatewords: 22
+        elsif item.content != blank
+          assign card_excerpt = item.content | strip_html | truncatewords: 22
+        endif
+      endif
+    when 'pages'
+      assign card_title = item.title
+      assign card_url = item.url
+      assign page_mf_image = item.metafields.custom.featured_image.value | default: item.metafields.custom.featured_image
+      assign card_image = custom_image | default: page_mf_image
+      assign page_mf_excerpt = item.metafields.custom.excerpt.value | default: item.metafields.custom.excerpt
+      if show_description
+        if custom_excerpt != blank
+          assign card_excerpt = custom_excerpt | strip_html | truncatewords: 22
+        elsif page_mf_excerpt != blank
+          assign card_excerpt = page_mf_excerpt | strip_html | truncatewords: 22
+        elsif item.content != blank
+          assign card_excerpt = item.content | strip_html | truncatewords: 22
+        endif
+      endif
+  endcase
+
+  assign image_alt = card_image.alt | default: card_title | escape
+-%}
+
+{%- if card_title != blank and card_url != blank -%}
+  <article
+    class="mp-card mp-card--{{ card_type }}{% unless is_available %} mp-card--sold-out{% endunless %}"
+    {{ block_attributes }}
+  >
+    <div class="mp-card__media">
+      <a
+        href="{{ card_url }}"
+        class="mp-card__media-link"
+        aria-hidden="true"
+        tabindex="-1"
+      >
+        {%- if card_image != blank -%}
+          {{
+            card_image
+            | image_url: width: 900
+            | image_tag:
+              class: 'mp-card__image',
+              loading: 'lazy',
+              decoding: 'async',
+              widths: '360, 540, 720, 900',
+              sizes: '(max-width: 749px) 78vw, (max-width: 1023px) 42vw, 25vw',
+              alt: image_alt
+          }}
+        {%- else -%}
+          <div class="mp-card__placeholder" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" width="44" height="44">
+              <rect x="8" y="12" width="48" height="40" rx="6" stroke="currentColor" stroke-width="2" stroke-opacity="0.35"/>
+              <circle cx="23" cy="26" r="4" stroke="currentColor" stroke-width="2" stroke-opacity="0.35"/>
+              <path d="M12 44L25 32L35 41L43 34L52 44" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.35"/>
+            </svg>
+          </div>
+        {%- endif -%}
+      </a>
+
+      {%- if card_type == 'products' -%}
+        {%- if is_available == false -%}
+          <span class="mp-card__badge mp-card__badge--muted">Sold out</span>
+        {%- elsif item.compare_at_price > item.price -%}
+          <span class="mp-card__badge mp-card__badge--sale">Sale</span>
+        {%- elsif card_badge != blank -%}
+          <span class="mp-card__badge">{{ card_badge | escape }}</span>
+        {%- endif -%}
+      {%- endif -%}
+    </div>
+
+    <div class="mp-card__body">
+      {%- if card_type == 'articles' and card_meta != blank -%}
+        <time class="mp-card__meta" datetime="{{ item.published_at | date: '%Y-%m-%d' }}">
+          {{ card_meta }}
+        </time>
+      {%- endif -%}
+
+      <h3 class="mp-card__title">
+        <a href="{{ card_url }}" class="mp-card__title-link">
+          {{ card_title | escape }}
+        </a>
+      </h3>
+
+      {%- if card_type == 'products' -%}
+        <div class="mp-card__price-row">
+          <span class="mp-card__price">
+            <span class="mp-visually-hidden">Price: </span>
+            {{ item.price | money }}
+          </span>
+          {%- if item.compare_at_price > item.price -%}
+            <s class="mp-card__compare-price">
+              <span class="mp-visually-hidden">Regular price: </span>
+              {{ item.compare_at_price | money }}
+            </s>
+          {%- endif -%}
+        </div>
+      {%- elsif card_excerpt != blank -%}
+        <p class="mp-card__excerpt">{{ card_excerpt }}</p>
+      {%- endif -%}
+
+      <div class="mp-card__footer">
+        <a href="{{ card_url }}" class="mp-card__action">
+          {%- case card_type -%}
+            {%- when 'products' -%}View product
+            {%- when 'collections' -%}Explore collection
+            {%- when 'articles' -%}Read article
+            {%- when 'pages' -%}View page
+          {%- endcase -%}
+          <span aria-hidden="true">&rarr;</span>
+        </a>
+      </div>
+    </div>
+  </article>
+{%- endif -%}

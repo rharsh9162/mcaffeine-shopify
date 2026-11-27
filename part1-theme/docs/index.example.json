@@ -1,0 +1,50 @@
+{
+  "sections": {
+    "multipurpose_products": {
+      "type": "multipurpose-listing",
+      "settings": {
+        "content_type": "products",
+        "collection": "coffee-body-care",
+        "max_items": 8,
+        "heading": "Coffee Skincare Bestsellers",
+        "subheading": "Roasted Arabica essentials for daily glow",
+        "show_view_all": true,
+        "cta_text": "Shop all coffee",
+        "enable_slider": true,
+        "show_arrows": true,
+        "desktop_columns": 4,
+        "mobile_cards_per_view": "1.25",
+        "card_gap": 20,
+        "background_color": "#FAF7F2",
+        "text_color": "#1C1917",
+        "card_background_color": "#FFFFFF",
+        "accent_color": "#6F4E37"
+      }
+    },
+    "multipurpose_articles": {
+      "type": "multipurpose-listing",
+      "settings": {
+        "content_type": "articles",
+        "blog": "news",
+        "max_items": 6,
+        "heading": "The Brew Journal",
+        "subheading": "Ingredient science, routines, and ritual guides",
+        "show_view_all": true,
+        "cta_text": "Read all stories",
+        "enable_slider": true,
+        "show_arrows": true,
+        "desktop_columns": 3,
+        "mobile_cards_per_view": "1.25",
+        "card_gap": 24,
+        "background_color": "#FFFFFF",
+        "text_color": "#1C1917",
+        "card_background_color": "#FAF7F2",
+        "accent_color": "#6F4E37"
+      }
+    }
+  },
+  "order": [
+    "multipurpose_products",
+    "multipurpose_articles"
+  ]
+}
