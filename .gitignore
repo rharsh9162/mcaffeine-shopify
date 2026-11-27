@@ -18,6 +18,7 @@ coverage/
 
 # Runtime prototype data
 part2-product-api/data/
+part3-master-logs/backend/data/
 
 # Logs & OS files
 logs/

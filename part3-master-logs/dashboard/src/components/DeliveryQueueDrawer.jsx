@@ -27,7 +27,7 @@ export function DeliveryQueueDrawer({ open, deliveries, onClose, onRetry, onRefr
           <div>
             <h2 className="text-base font-bold text-zinc-900">Webhook Outbox & Retry Queue</h2>
             <p className="text-xs text-zinc-500">
-              PostgreSQL-backed delivery queue with idempotency and dead-letter handling.
+              MongoDB-backed delivery queue with idempotency and dead-letter handling.
             </p>
           </div>
           <div className="flex items-center gap-2">

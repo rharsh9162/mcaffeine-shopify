@@ -19,7 +19,7 @@ const ciDeploySchema = z.object({
   deployedAt: z.string().optional(),
 });
 
-export function createWebhooksRouter(pool, config, outboxWorker) {
+export function createWebhooksRouter(auditStore, config, outboxWorker) {
   const router = Router();
 
   router.post('/shopify', async (req, res, next) => {
@@ -42,8 +42,7 @@ export function createWebhooksRouter(pool, config, outboxWorker) {
         });
       }
 
-      const storeRes = await pool.query('SELECT * FROM stores WHERE shop_domain = $1', [shopDomain]);
-      const store = storeRes.rows[0];
+      const store = await auditStore.findStoreByDomain(shopDomain);
       if (!store) {
         return res.status(404).json({
           error: 'UNKNOWN_STORE',
@@ -51,15 +50,15 @@ export function createWebhooksRouter(pool, config, outboxWorker) {
         });
       }
 
-      if (store.installation_status !== 'connected') {
+      if (store.installationStatus !== 'connected') {
         return res.status(403).json({
           error: 'STORE_DISCONNECTED',
-          message: `Store ${shopDomain} is currently ${store.installation_status}`,
+          message: `Store ${shopDomain} is currently ${store.installationStatus}`,
         });
       }
 
-      const secret = store.webhook_secret_encrypted
-        ? decryptSecret(store.webhook_secret_encrypted, config.encryptionKey)
+      const secret = store.webhookSecretEncrypted
+        ? decryptSecret(store.webhookSecretEncrypted, config.encryptionKey)
         : config.shopifyWebhookSecret;
 
       if (!verifyShopifyHmacBase64(req.body, hmacHeader, secret)) {
@@ -83,27 +82,21 @@ export function createWebhooksRouter(pool, config, outboxWorker) {
           .update(`${shopDomain}:${topic}:${payload.id || ''}:${payload.updated_at || ''}`)
           .digest('hex');
 
-      const insertRes = await pool.query(
-        `INSERT INTO webhook_deliveries (
-          store_id, topic, source, delivery_id, payload, headers, max_retries
-        ) VALUES ($1, $2, 'shopify_webhook', $3, $4::jsonb, $5::jsonb, $6)
-        ON CONFLICT (store_id, delivery_id) DO NOTHING
-        RETURNING id`,
-        [
-          store.id,
+      const result = await auditStore.enqueueDelivery({
+        storeId: store.id,
+        topic,
+        source: 'shopify_webhook',
+        deliveryId,
+        payload,
+        headers: {
           topic,
-          deliveryId,
-          JSON.stringify(payload),
-          JSON.stringify({
-            topic,
-            shopDomain,
-            apiVersion: req.get('X-Shopify-Api-Version') || null,
-          }),
-          config.maxDeliveryRetries,
-        ]
-      );
+          shopDomain,
+          apiVersion: req.get('X-Shopify-Api-Version') || null,
+        },
+        maxRetries: config.maxDeliveryRetries,
+      });
 
-      if (insertRes.rowCount === 0) {
+      if (result.duplicate) {
         return res.status(200).json({ received: true, duplicate: true, deliveryId });
       }
 
@@ -112,7 +105,7 @@ export function createWebhooksRouter(pool, config, outboxWorker) {
         received: true,
         duplicate: false,
         deliveryId,
-        queuedId: insertRes.rows[0].id,
+        queuedId: result.id,
       });
     } catch (err) {
       return next(err);
@@ -145,8 +138,7 @@ export function createWebhooksRouter(pool, config, outboxWorker) {
       }
 
       const data = parsed.data;
-      const storeRes = await pool.query('SELECT * FROM stores WHERE shop_domain = $1', [data.shopDomain]);
-      const store = storeRes.rows[0];
+      const store = await auditStore.findStoreByDomain(data.shopDomain);
       if (!store) {
         return res.status(404).json({ error: 'UNKNOWN_STORE', message: 'Target store not connected' });
       }
@@ -162,26 +154,21 @@ export function createWebhooksRouter(pool, config, outboxWorker) {
         deployed_at: data.deployedAt || new Date().toISOString(),
       };
 
-      const insertRes = await pool.query(
-        `INSERT INTO webhook_deliveries (
-          store_id, topic, source, delivery_id, payload, headers, max_retries
-        ) VALUES ($1, 'ci/deploy', 'ci_cd_pipeline', $2, $3::jsonb, $4::jsonb, $5)
-        ON CONFLICT (store_id, delivery_id) DO NOTHING
-        RETURNING id`,
-        [
-          store.id,
-          deliveryId,
-          JSON.stringify(payload),
-          JSON.stringify({ branch: data.branch, commitSha: data.commitSha }),
-          config.maxDeliveryRetries,
-        ]
-      );
+      const result = await auditStore.enqueueDelivery({
+        storeId: store.id,
+        topic: 'ci/deploy',
+        source: 'ci_cd_pipeline',
+        deliveryId,
+        payload,
+        headers: { branch: data.branch, commitSha: data.commitSha },
+        maxRetries: config.maxDeliveryRetries,
+      });
 
       outboxWorker.triggerNow();
       return res.status(202).json({
         received: true,
         deliveryId,
-        queuedId: insertRes.rows[0]?.id ?? null,
+        queuedId: result.id,
       });
     } catch (err) {
       return next(err);

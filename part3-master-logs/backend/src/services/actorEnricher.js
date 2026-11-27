@@ -66,10 +66,14 @@ export function createActorEnricher(config, { fetchFn = fetch } = {}) {
     }
 
     // 2. Optional Shopify Admin GraphQL Events enrichment when store token is stored
-    if (config.enableEventEnrichment && store?.encrypted_token && config.encryptionKey) {
+    const encryptedToken = store?.encryptedToken ?? store?.encrypted_token;
+    const shopDomain = store?.shopDomain ?? store?.shop_domain;
+    const apiVersion = store?.apiVersion ?? store?.api_version ?? config.shopifyApiVersion;
+
+    if (config.enableEventEnrichment && encryptedToken && config.encryptionKey) {
       try {
-        const accessToken = decryptSecret(store.encrypted_token, config.encryptionKey);
-        const endpoint = `https://${store.shop_domain}/admin/api/${store.api_version || config.shopifyApiVersion}/graphql.json`;
+        const accessToken = decryptSecret(encryptedToken, config.encryptionKey);
+        const endpoint = `https://${shopDomain}/admin/api/${apiVersion}/graphql.json`;
 
         const resp = await fetchFn(endpoint, {
           method: 'POST',

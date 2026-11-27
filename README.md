@@ -3,7 +3,7 @@
 Full-stack Shopify engineering submission covering all three parts of the Candidate Brief:
 1. **[Part 1 (`part1-theme/`)](./part1-theme/README.md)** — Reusable, multi-instance-safe Shopify Online Store 2.0 Liquid listing section + metafield & Theme Editor configuration.
 2. **[Part 2 (`part2-product-api/`)](./part2-product-api/README.md)** — Node.js (ESM) + Express backend integrating with Shopify Admin GraphQL API (`2026-01`) for product/variant/inventory management and HMAC-verified idempotent webhooks.
-3. **[Part 3 (`part3-master-logs/`)](./part3-master-logs/README.md)** — Centralized Multi-Store Shopify Activity & Audit Log MVP (PostgreSQL + Node.js/Express + React/Vite dashboard) with UTC-to-IST conversion, actor-attribution transparency, snapshot diffing, and production architecture walkthrough.
+3. **[Part 3 (`part3-master-logs/`)](./part3-master-logs/README.md)** — Centralized Multi-Store Shopify Activity & Audit Log MVP (MongoDB + Node.js/Express + React/Vite dashboard) with auto-created collections, UTC-to-IST conversion, actor-attribution transparency, snapshot diffing, and production architecture walkthrough.
 
 ---
 
@@ -28,7 +28,7 @@ mcaffeine-shopify/
 │   ├── .env.example
 │   └── README.md
 └── part3-master-logs/            # Part 3: Centralized Multi-Store Audit Log System
-    ├── backend/                  # Express API, PostgreSQL schema/migrations, outbox worker, tests
+    ├── backend/                  # Express API, Mongoose auto-created collections, outbox worker, tests
     ├── dashboard/                # React + Vite + Tailwind CSS audit log dashboard
     ├── docs/                     # Architecture diagram, walkthrough Q&A, sample payloads
     └── README.md
@@ -65,6 +65,6 @@ cd part3-master-logs/dashboard && npm install && npm run build
 ## Submission Checklist
 - [x] Part 1 Liquid section, snippet, scoped CSS/JS, template JSON example, and metafield/performance docs
 - [x] Part 2 Node.js GraphQL product/inventory API, `.graphql` operations, Postman collection, `.env.example`, and automated tests
-- [x] Part 3 PostgreSQL schema & migrations, multi-store ingestion + outbox/retry worker, React dashboard, architecture diagram, walkthrough Q&A, and platform limitations matrix
+- [x] Part 3 MongoDB models (auto-created collections), multi-store ingestion + outbox/retry worker, React dashboard, architecture diagram, walkthrough Q&A, and platform limitations matrix
 - [x] Zero live credentials or secrets committed (`.env` gitignored; `.env.example` templates provided)
 - [ ] Capture final Shopify Dev Store screenshots / screen recording (see [part1-theme/TESTING_GUIDE.md](./part1-theme/TESTING_GUIDE.md))

@@ -15,23 +15,23 @@ const connectStoreSchema = z.object({
   apiVersion: z.string().trim().min(4).max(16).default('2026-01'),
 });
 
-function serializeStore(row) {
+function serializeStore(doc) {
   return {
-    id: row.id,
-    storeName: row.store_name,
-    shopDomain: row.shop_domain,
-    installationStatus: row.installation_status,
-    tokenReference: row.token_reference,
-    hasToken: Boolean(row.encrypted_token),
-    hasCustomWebhookSecret: Boolean(row.webhook_secret_encrypted),
-    apiVersion: row.api_version,
-    connectedAtUtc: row.connected_at,
-    connectedAtIst: formatUtcToIst(row.connected_at),
-    activityCount: row.activity_count !== undefined ? Number(row.activity_count) : undefined,
+    id: doc.id || String(doc._id),
+    storeName: doc.storeName,
+    shopDomain: doc.shopDomain,
+    installationStatus: doc.installationStatus,
+    tokenReference: doc.tokenReference,
+    hasToken: Boolean(doc.encryptedToken),
+    hasCustomWebhookSecret: Boolean(doc.webhookSecretEncrypted),
+    apiVersion: doc.apiVersion,
+    connectedAtUtc: doc.connectedAt,
+    connectedAtIst: formatUtcToIst(doc.connectedAt),
+    activityCount: doc.activityCount !== undefined ? Number(doc.activityCount) : undefined,
   };
 }
 
-export function createStoresRouter(pool, config) {
+export function createStoresRouter(auditStore, config) {
   const router = Router();
 
   router.post('/connect', async (req, res, next) => {
@@ -55,39 +55,19 @@ export function createStoresRouter(pool, config) {
       const encryptedToken = data.accessToken
         ? encryptSecret(data.accessToken, config.encryptionKey)
         : null;
-      const webhookSecretEnc = data.webhookSecret
+      const webhookSecretEncrypted = data.webhookSecret
         ? encryptSecret(data.webhookSecret, config.encryptionKey)
         : null;
-      const tokenRef = encryptedToken ? 'enc:aes-256-gcm' : 'webhook-only';
 
-      const result = await pool.query(
-        `INSERT INTO stores (
-          store_name, shop_domain, installation_status, encrypted_token,
-          webhook_secret_encrypted, token_reference, api_version
-        ) VALUES ($1, $2, 'connected', $3, $4, $5, $6)
-        ON CONFLICT (shop_domain) DO UPDATE SET
-          store_name = EXCLUDED.store_name,
-          installation_status = 'connected',
-          encrypted_token = COALESCE(EXCLUDED.encrypted_token, stores.encrypted_token),
-          webhook_secret_encrypted = COALESCE(EXCLUDED.webhook_secret_encrypted, stores.webhook_secret_encrypted),
-          token_reference = CASE
-            WHEN EXCLUDED.encrypted_token IS NOT NULL THEN EXCLUDED.token_reference
-            ELSE stores.token_reference
-          END,
-          api_version = EXCLUDED.api_version,
-          updated_at = NOW()
-        RETURNING *`,
-        [
-          data.storeName,
-          data.shopDomain,
-          encryptedToken,
-          webhookSecretEnc,
-          tokenRef,
-          data.apiVersion,
-        ]
-      );
+      const store = await auditStore.upsertStore({
+        storeName: data.storeName,
+        shopDomain: data.shopDomain,
+        encryptedToken,
+        webhookSecretEncrypted,
+        apiVersion: data.apiVersion,
+      });
 
-      return res.status(201).json({ store: serializeStore(result.rows[0]) });
+      return res.status(201).json({ store: serializeStore(store) });
     } catch (err) {
       return next(err);
     }
@@ -95,14 +75,8 @@ export function createStoresRouter(pool, config) {
 
   router.get('/', async (_req, res, next) => {
     try {
-      const result = await pool.query(
-        `SELECT s.*, COUNT(a.id)::int AS activity_count
-         FROM stores s
-         LEFT JOIN activities a ON a.store_id = s.id
-         GROUP BY s.id
-         ORDER BY s.connected_at DESC`
-      );
-      res.json({ stores: result.rows.map(serializeStore) });
+      const stores = await auditStore.listStores();
+      res.json({ stores: stores.map(serializeStore) });
     } catch (err) {
       next(err);
     }
@@ -110,17 +84,11 @@ export function createStoresRouter(pool, config) {
 
   router.patch('/:id/disconnect', async (req, res, next) => {
     try {
-      const result = await pool.query(
-        `UPDATE stores
-         SET installation_status = 'disconnected', updated_at = NOW()
-         WHERE id = $1
-         RETURNING *`,
-        [req.params.id]
-      );
-      if (result.rowCount === 0) {
+      const updated = await auditStore.disconnectStore(req.params.id);
+      if (!updated) {
         return res.status(404).json({ error: 'STORE_NOT_FOUND', message: 'Store not found' });
       }
-      return res.json({ store: serializeStore(result.rows[0]) });
+      return res.json({ store: serializeStore(updated) });
     } catch (err) {
       return next(err);
     }

@@ -17,12 +17,12 @@ flowchart LR
 
   subgraph Ingestion["Backend Ingestion & Worker (Node.js + Express)"]
     RAW["Raw-Body HMAC Verifier\n(timingSafeEqual)"]
-    OUTBOX["PostgreSQL Outbox Queue\n(webhook_deliveries: pending / retry / dead_letter)"]
+    OUTBOX["MongoDB Outbox Queue\n(webhook_deliveries: pending / retry / dead_letter)"]
     NORM["Normalizer + Snapshot Differ\n(out-of-order timestamp guard)"]
     ENRICH["Optional Actor Enricher"]
   end
 
-  subgraph DB["PostgreSQL (UTC Storage)"]
+  subgraph DB["MongoDB (UTC Storage · Auto-Created Collections)"]
     T_STORES[("stores\n(AES-256-GCM tokens)")]
     T_SNAP[("resource_snapshots")]
     T_ACT[("activities\n(UTC timestamps, diffs, actor)")]
@@ -80,14 +80,14 @@ flowchart LR
 1. **How do you onboard, authenticate, and disconnect multiple Shopify stores securely?**
    - Production onboarding uses Shopify OAuth 2.0 (Authorization Code Grant) per shop domain, storing tenant-scoped `accessToken` encrypted at rest with **AES-256-GCM** (`src/utils/crypto.js`) and never returning tokens in API responses or logs. In this MVP, `POST /api/stores/connect` validates `*.myshopify.com`, encrypts optional tokens/secrets, and isolates data via `store_id`. Disconnecting (`PATCH /api/stores/:id/disconnect`) rejects further webhook ingestion (`403 STORE_DISCONNECTED`) while preserving historical audit logs per retention policy.
 2. **How do you verify, deduplicate, and process webhook deliveries?**
-   - Ingestion mounts `express.raw()` before JSON parsing and validates `X-Shopify-Hmac-Sha256` with `crypto.timingSafeEqual`. Deliveries are inserted into `webhook_deliveries` with a unique `(store_id, delivery_id)` constraint (`X-Shopify-Webhook-Id`) inside a single SQL `INSERT ... ON CONFLICT DO NOTHING`, guaranteeing idempotency under Shopify retries and responding within milliseconds (`202 Accepted`).
+   - Ingestion mounts `express.raw()` before JSON parsing and validates `X-Shopify-Hmac-Sha256` with `crypto.timingSafeEqual`. Deliveries are inserted into the `webhook_deliveries` collection with a unique compound index `{ storeId: 1, deliveryId: 1 }` (`X-Shopify-Webhook-Id`), catching duplicate key errors (`11000`) to guarantee idempotency under Shopify retries and responding within milliseconds (`202 Accepted`).
 3. **How do you handle events that arrive late or out of order?**
-   - Every activity stores both `event_timestamp_utc` (from the event payload) and `received_at_utc` (ingestion clock), exposing `ingestionDelayMs`. Before updating `resource_snapshots`, `outboxWorker.js` compares `event_timestamp_utc` against `snapshot_updated_at_utc`: if an older event arrives late, the audit record is still persisted chronologically, but the snapshot is **not** overwritten and `diff_status` is marked `unavailable` to prevent corrupting current state.
+   - Every activity stores both `eventTimestampUtc` (from the event payload) and `receivedAtUtc` (ingestion clock), exposing `ingestionDelayMs`. Before updating `resource_snapshots`, `outboxWorker.js` compares `eventTimestampUtc` against `snapshotUpdatedAtUtc`: if an older event arrives late, the audit record is still persisted chronologically, but the snapshot is **not** overwritten and `diffStatus` is marked `unavailable` to prevent corrupting current state.
 4. **How do you identify the actor when a webhook lacks user identity?**
    - `actorEnricher.js` checks signed CI/CD headers first, then optionally queries Shopify Admin GraphQL `events(first: 15, sortKey: CREATED_AT, reverse: true)` to check `attributeToApp`, `appTitle`, and `attributeToUser`. When no user identity is exposed, it explicitly records `'Unknown / not supplied by event source'`.
 5. **How do you capture theme code changes via Git/CI versus Shopify Admin?**
    - Shopify Admin theme actions arrive via `themes/create|update|publish` webhooks, while version-controlled Liquid deployments post to `POST /api/webhooks/ci-deploy` (signed with `X-Deploy-Signature`) carrying `commitSha`, `branch`, `author`, and `themeName`. Both appear in the unified timeline with distinct `source` badges (`shopify_webhook` vs `ci_cd_pipeline`).
 6. **How would you scale ingestion and querying as stores and events grow?**
-   - Replace the in-process PostgreSQL poll worker with dedicated stateless worker pods consuming **Amazon SQS / BullMQ** partitioned by `store_id` (preserving per-store ordering while scaling horizontally), switch `activities` to **range-partitioned PostgreSQL tables by month** (`event_timestamp_utc`), use **keyset/cursor pagination** `(event_timestamp_utc, id)` instead of `OFFSET`, and route heavy dashboard analytics/exports to a PostgreSQL read replica.
+   - Replace the in-process MongoDB poll worker with dedicated stateless worker pods consuming **Amazon SQS / BullMQ** partitioned by `storeId` (preserving per-store ordering while scaling horizontally), shard the `activities` collection by `{ storeId: 1, eventTimestampUtc: 1 }`, use **keyset/cursor pagination** `(eventTimestampUtc, _id)` instead of `skip`, and route heavy dashboard analytics/exports to MongoDB secondary read replicas.
 7. **What data should be retained, for how long, and who can access it?**
-   - Hot PostgreSQL retention of 90–180 days with automated archival of older partitions to encrypted object storage (S3 Glacier) for compliance (1–7 years). Minimize PII in webhook payloads (avoid storing customer emails/addresses on product/store audit records), enforce **tenant-scoped RBAC** (merchant admins only see `store_id`s they belong to; Master Auditors require explicit org-level authorization), and protect CSV exports against formula injection.
+   - Hot MongoDB retention of 90–180 days (enforceable natively with a MongoDB TTL index or Atlas Online Archive to S3 for 1–7 year compliance). Minimize PII in webhook payloads (avoid storing customer emails/addresses on product/store audit records), enforce **tenant-scoped RBAC** (merchant admins only see `storeId`s they belong to; Master Auditors require explicit org-level authorization), and protect CSV exports against formula injection.

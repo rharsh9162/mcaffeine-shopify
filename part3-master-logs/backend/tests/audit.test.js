@@ -22,14 +22,12 @@ test('AES-256-GCM encrypt/decrypt and Shopify HMAC verification', () => {
 });
 
 test('UTC to IST formatting and outside deployment window check', () => {
-  // 2026-11-27T20:15:00Z = 2026-11-28 01:45:00 AM IST (outside 09:00 - 21:00 IST)
-  const lateUtc = '2026-11-27T20:15:00.000Z';
+  const lateUtc = '2026-11-27T20:15:00.000Z'; // 01:45 AM IST
   const istLabel = formatUtcToIst(lateUtc);
   assert.ok(istLabel.endsWith('IST'));
   assert.equal(isOutsideApprovedWindowIst(lateUtc, '09:00', '21:00'), true);
 
-  // 2026-11-27T07:00:00Z = 12:30 PM IST (inside 09:00 - 21:00 IST)
-  const noonUtc = '2026-11-27T07:00:00.000Z';
+  const noonUtc = '2026-11-27T07:00:00.000Z'; // 12:30 PM IST
   assert.equal(isOutsideApprovedWindowIst(noonUtc, '09:00', '21:00'), false);
 });
 
@@ -88,7 +86,7 @@ test('Event normalizer maps Shopify topics and CI deploy events consistently', (
 test('Actor enricher never guesses store owner and marks missing attribution explicitly', async () => {
   const enricher = createActorEnricher({ enableEventEnrichment: false });
   const unknownActor = await enricher.resolveActor({
-    store: { shop_domain: 'demo.myshopify.com' },
+    store: { shopDomain: 'demo.myshopify.com' },
     normalizedEvent: { source: 'shopify_webhook', resourceType: 'product', eventTimestampUtc: new Date().toISOString() },
     payload: { id: 1, title: 'Test' },
   });
@@ -97,7 +95,7 @@ test('Actor enricher never guesses store owner and marks missing attribution exp
   assert.equal(unknownActor.attributionComplete, false);
 
   const ciActor = await enricher.resolveActor({
-    store: { shop_domain: 'demo.myshopify.com' },
+    store: { shopDomain: 'demo.myshopify.com' },
     normalizedEvent: { source: 'ci_cd_pipeline' },
     payload: { author: 'Harsh Raj', author_email: 'dev@example.com' },
   });
@@ -135,35 +133,32 @@ test('CSV export escapes quotes and neutralizes spreadsheet formula injection', 
   assert.match(csv, /"Coffee ""Scrub"""/);
 });
 
-test('Webhook endpoint enforces HMAC and idempotency against mock PostgreSQL pool', async () => {
-  const insertedDeliveries = new Set();
+test('Webhook endpoint enforces HMAC and idempotency against audit store', async () => {
+  const seenKeys = new Set();
   const mockStore = {
-    id: 'store-uuid-1',
-    store_name: 'mCaffeine Dev',
-    shop_domain: 'demo.myshopify.com',
-    installation_status: 'connected',
-    webhook_secret_encrypted: null,
+    id: 'store-obj-1',
+    storeName: 'mCaffeine Dev',
+    shopDomain: 'demo.myshopify.com',
+    installationStatus: 'connected',
+    webhookSecretEncrypted: null,
   };
 
-  const mockPool = {
-    async query(sql, params) {
-      if (sql.includes('SELECT 1')) return { rows: [{ '?column?': 1 }], rowCount: 1 };
-      if (sql.includes('FROM stores WHERE shop_domain')) {
-        return params[0] === 'demo.myshopify.com' ? { rows: [mockStore], rowCount: 1 } : { rows: [], rowCount: 0 };
-      }
-      if (sql.includes('INSERT INTO webhook_deliveries')) {
-        const key = `${params[0]}:${params[2]}`;
-        if (insertedDeliveries.has(key)) return { rows: [], rowCount: 0 };
-        insertedDeliveries.add(key);
-        return { rows: [{ id: 'deliv-uuid-1' }], rowCount: 1 };
-      }
-      return { rows: [], rowCount: 0 };
+  const fakeAuditStore = {
+    async ping() {},
+    async findStoreByDomain(domain) {
+      return domain === 'demo.myshopify.com' ? mockStore : null;
+    },
+    async enqueueDelivery({ storeId, deliveryId }) {
+      const key = `${storeId}:${deliveryId}`;
+      if (seenKeys.has(key)) return { duplicate: true, id: null };
+      seenKeys.add(key);
+      return { duplicate: false, id: 'deliv-obj-1' };
     },
   };
 
   let triggered = 0;
   const { app } = createApp({
-    pool: mockPool,
+    auditStore: fakeAuditStore,
     config: { shopifyWebhookSecret: 'sec_123', corsOrigin: '*' },
     outboxWorker: { triggerNow: () => { triggered += 1; }, start() {}, stop() {} },
   });

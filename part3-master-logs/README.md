@@ -1,26 +1,31 @@
 # Part 3 — Centralized Shopify Store Activity & Audit Log System
 
 ## Overview
-A multi-store event-driven MVP + architecture walkthrough connecting multiple Shopify stores to a central PostgreSQL audit store and React dashboard.
+A multi-store event-driven MVP + architecture walkthrough connecting multiple Shopify stores to a central **MongoDB** audit store and React dashboard.
 
-- **Backend (`backend/`):** Node.js (ESM), Express, PostgreSQL (`pg` + SQL migrations), AES-256-GCM token encryption, PostgreSQL outbox/retry queue (`webhook_deliveries`), snapshot field-level differ, optional Shopify GraphQL `events` enricher, CSV export, and SSE real-time stream.
+- **Backend (`backend/`):** Node.js (ESM), Express, **MongoDB (`mongoose`)** with auto-created collections and indexes (`stores`, `webhook_deliveries`, `resource_snapshots`, `activities`), AES-256-GCM token encryption, MongoDB outbox/retry queue, snapshot field-level differ, optional Shopify GraphQL `events` enricher, CSV export, and SSE real-time stream.
 - **Dashboard (`dashboard/`):** React + Vite + Tailwind CSS UI displaying IST (`Asia/Kolkata`) timestamps, multi-store & category/action/actor filters, explicit `'Unknown / not supplied by event source'` badges, after-hours IST flags, field-level diff drawer, store connection modal, and delivery queue retry drawer.
 - **Architecture & Walkthrough (`docs/`):** [ARCHITECTURE.md](./docs/ARCHITECTURE.md) and redacted [sample-payloads.json](./docs/sample-payloads.json).
 
 ---
 
-## Quick Setup (Zero Docker / Zero Local `psql` Required)
+## Why MongoDB?
+Shopify resource payloads, changed fields, and before/after diffs vary dynamically across products, collections, discounts, and CI/CD theme deployments. MongoDB's flexible document model stores arbitrary `previousValues` / `updatedValues` cleanly without schema rigidity while indexing `storeId`, `category`, `action`, `actorType`, and `eventTimestampUtc` (plus supporting native TTL indexes for retention). Mongoose automatically creates the database, collections, and compound unique indexes on startup—zero manual SQL migrations required.
 
-### 1. Get a Free Cloud PostgreSQL URL (1 minute)
-Create a free PostgreSQL database on [Neon](https://neon.tech/) or [Supabase](https://supabase.com/) and copy the `postgresql://...` connection string.
+---
+
+## Quick Setup (MongoDB Atlas or Local MongoDB)
+
+### 1. Get a Free MongoDB Atlas Connection String (or use local MongoDB)
+1. Create a free M0 cluster on [MongoDB Atlas](https://www.mongodb.com/atlas) (or run local MongoDB on `mongodb://127.0.0.1:27017`).
+2. Copy your connection string (`MONGODB_URI`). On first startup, Mongoose automatically creates the `mcaffeine_audit_logs` database and all 4 collections (`stores`, `webhook_deliveries`, `resource_snapshots`, `activities`).
 
 ### 2. Start the Backend
 ```bash
 cd part3-master-logs/backend
 npm install
 cp .env.example .env
-# Paste your DATABASE_URL, ENCRYPTION_KEY, SHOPIFY_WEBHOOK_SECRET, CI_DEPLOY_SECRET into .env
-npm run migrate
+# Paste your MONGODB_URI, ENCRYPTION_KEY, SHOPIFY_WEBHOOK_SECRET, CI_DEPLOY_SECRET into .env
 npm run seed      # Optional: loads 2 sample stores & 4 representative events (tagged simulated=true)
 npm run dev
 ```
@@ -40,7 +45,7 @@ Open `http://localhost:5173`.
 
 | Endpoint | Method | Purpose |
 | :--- | :--- | :--- |
-| `/health` | `GET` | Health & PostgreSQL connectivity status |
+| `/health` | `GET` | Health & MongoDB connectivity status |
 | `/api/stores/connect` | `POST` | Register/connect a Shopify store (AES-256-GCM encrypts optional credentials) |
 | `/api/stores` | `GET` | List connected stores and activity counts (never exposes tokens) |
 | `/api/stores/:id/disconnect` | `PATCH` | Mark store as disconnected (blocks new webhooks while preserving logs) |
@@ -62,7 +67,7 @@ Open `http://localhost:5173`.
   - `collections/create`, `collections/update`, `collections/delete`
   - `themes/publish`, `themes/update`
 - **Optional Admin API Scopes (only needed if enabling `events` GraphQL actor enrichment):**
-  - `read_products`, `read_themes` (note: `events` query reads store event feed; exact staff member identity remains subject to Shopify plan/API limits).
+  - `read_products`, `read_themes`
 
 ---
 

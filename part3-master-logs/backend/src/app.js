@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { loadConfig } from './config/env.js';
-import { createPool } from './db/pool.js';
+import { createMongoAuditStore } from './repositories/mongoAuditStore.js';
 import { createActorEnricher } from './services/actorEnricher.js';
 import { createSseHub } from './services/sseHub.js';
 import { createOutboxWorker } from './services/outboxWorker.js';
@@ -14,11 +14,11 @@ import { logger } from './utils/logger.js';
 
 export function createApp(overrides = {}) {
   const config = loadConfig(overrides.config);
-  const pool = overrides.pool || createPool(config);
+  const auditStore = overrides.auditStore || createMongoAuditStore();
   const sseHub = overrides.sseHub || createSseHub();
   const actorEnricher = overrides.actorEnricher || createActorEnricher(config);
   const outboxWorker =
-    overrides.outboxWorker || createOutboxWorker(pool, { actorEnricher, config, sseHub });
+    overrides.outboxWorker || createOutboxWorker(auditStore, { actorEnricher, config, sseHub });
 
   const app = express();
   app.use(helmet());
@@ -30,11 +30,11 @@ export function createApp(overrides = {}) {
 
   app.get('/health', async (_req, res) => {
     try {
-      await pool.query('SELECT 1');
+      await auditStore.ping();
       res.json({
         status: 'ok',
         service: 'part3-master-logs-backend',
-        database: 'connected',
+        database: 'mongodb-connected',
         sseClients: sseHub.clientCount(),
       });
     } catch (err) {
@@ -51,13 +51,13 @@ export function createApp(overrides = {}) {
   app.use(
     '/api/webhooks',
     express.raw({ type: 'application/json', limit: '2mb' }),
-    createWebhooksRouter(pool, config, outboxWorker)
+    createWebhooksRouter(auditStore, config, outboxWorker)
   );
 
   app.use(express.json({ limit: '1mb' }));
-  app.use('/api/stores', createStoresRouter(pool, config));
-  app.use('/api/activities', createActivitiesRouter(pool, sseHub));
-  app.use('/api/deliveries', createDeliveriesRouter(pool, outboxWorker));
+  app.use('/api/stores', createStoresRouter(auditStore, config));
+  app.use('/api/activities', createActivitiesRouter(auditStore, sseHub));
+  app.use('/api/deliveries', createDeliveriesRouter(auditStore, outboxWorker));
 
   app.use((req, res) => {
     res.status(404).json({ error: 'NOT_FOUND', message: `Route ${req.method} ${req.originalUrl} not found` });
@@ -69,5 +69,5 @@ export function createApp(overrides = {}) {
     res.status(status).json({ error: err.code || 'INTERNAL_SERVER_ERROR', message: err.message });
   });
 
-  return { app, pool, outboxWorker, sseHub, config };
+  return { app, auditStore, outboxWorker, sseHub, config };
 }

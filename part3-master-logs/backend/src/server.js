@@ -1,11 +1,12 @@
+import mongoose from 'mongoose';
 import { createApp } from './app.js';
-import { runMigrations } from './db/migrate.js';
+import { connectMongo } from './db/mongo.js';
 import { logger } from './utils/logger.js';
 
-const { app, pool, outboxWorker, config } = createApp();
+const { app, outboxWorker, config } = createApp();
 
 async function bootstrap() {
-  await runMigrations(pool);
+  await connectMongo(config);
   outboxWorker.start();
 
   const server = app.listen(config.port, () => {
@@ -19,7 +20,7 @@ async function bootstrap() {
   const shutdown = async () => {
     outboxWorker.stop();
     server.close(async () => {
-      await pool.end();
+      await mongoose.disconnect();
       process.exit(0);
     });
   };
