@@ -1,6 +1,6 @@
 import express from 'express';
 import helmet from 'helmet';
-import { loadConfig } from './config/env.js';
+import { hasShopifyAuth, loadConfig } from './config/env.js';
 import { createShopifyClient } from './services/shopifyClient.js';
 import { createProductService } from './services/productService.js';
 import { createWebhookStore } from './services/webhookStore.js';
@@ -27,7 +27,7 @@ export function createApp(overrides = {}) {
       status: 'ok',
       service: 'part2-product-api',
       apiVersion: config.apiVersion,
-      shopConfigured: Boolean(config.shopDomain && config.accessToken),
+      shopConfigured: Boolean(config.shopDomain && hasShopifyAuth(config)),
     });
   });
 

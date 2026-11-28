@@ -330,6 +330,47 @@ test('shopifyClient retries HTTP 429 and GraphQL THROTTLED errors with backoff',
   assert.equal(result.data.shop.name, 'Dev Store');
 });
 
+test('shopifyClient exchanges and caches Client Credentials Grant tokens when static token is absent', async () => {
+  const urls = [];
+  const fakeFetch = async (url) => {
+    urls.push(url);
+    if (url.endsWith('/admin/oauth/access_token')) {
+      return {
+        status: 200,
+        ok: true,
+        async json() {
+          return { access_token: 'lda_cached_token', expires_in: 86400 };
+        },
+      };
+    }
+    return {
+      status: 200,
+      ok: true,
+      async json() {
+        return { data: { shop: { name: 'mCaffeine Dev' } } };
+      },
+    };
+  };
+
+  const client = createShopifyClient(
+    {
+      shopDomain: 'demo.myshopify.com',
+      clientId: 'cid_123',
+      clientSecret: 'csec_456',
+      apiVersion: '2026-01',
+    },
+    { fetchFn: fakeFetch, sleepFn: async () => {} }
+  );
+
+  await client.graphql('query { shop { name } }');
+  await client.graphql('query { shop { name } }');
+  assert.deepEqual(urls, [
+    'https://demo.myshopify.com/admin/oauth/access_token',
+    'https://demo.myshopify.com/admin/api/2026-01/graphql.json',
+    'https://demo.myshopify.com/admin/api/2026-01/graphql.json',
+  ]);
+});
+
 test('POST /api/webhooks/products-update enforces raw-body HMAC and idempotent duplicate protection', async () => {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'mcf-webhooks-'));
   const storePath = path.join(tempDir, 'events.json');

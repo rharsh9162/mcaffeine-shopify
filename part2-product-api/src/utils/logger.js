@@ -3,6 +3,8 @@ const SENSITIVE_KEYS = new Set([
   'x-shopify-access-token',
   'authorization',
   'webhooksecret',
+  'clientsecret',
+  'client_secret',
   'secret',
   'token',
   'password',
@@ -17,7 +19,7 @@ export function redactSensitive(value) {
   if (value === null || value === undefined) return value;
   if (Array.isArray(value)) return value.map(redactSensitive);
   if (typeof value !== 'object') {
-    if (typeof value === 'string' && value.startsWith('shpat_')) {
+    if (typeof value === 'string' && /^(shpat_|shpss_|lda_)/.test(value)) {
       return '[REDACTED_TOKEN]';
     }
     return value;

@@ -33,24 +33,69 @@ function computeBackoffMs(attempt, retryAfterHeader, throttleStatus) {
 }
 
 /**
- * Creates a Shopify Admin GraphQL client with automatic cost-aware throttle
- * backoff and transient network/5xx retries.
+ * Creates a Shopify Admin GraphQL client supporting both static Admin API tokens
+ * and 2026 Shopify Dev Dashboard Client Credentials Grant (auto-refreshing 24h tokens),
+ * with cost-aware throttle backoff and transient network/5xx retries.
  */
 export function createShopifyClient(config, { fetchFn = fetch, sleepFn = sleep } = {}) {
+  let cachedToken = '';
+  let cachedExpiresAtMs = 0;
+
+  async function resolveAccessToken(forceRefresh = false) {
+    if (config.accessToken) {
+      return config.accessToken;
+    }
+
+    const now = Date.now();
+    if (!forceRefresh && cachedToken && now < cachedExpiresAtMs - 60_000) {
+      return cachedToken;
+    }
+
+    const tokenUrl = `https://${config.shopDomain}/admin/oauth/access_token`;
+    const resp = await fetchFn(tokenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        grant_type: 'client_credentials',
+      }),
+    });
+
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.access_token) {
+      throw new ShopifyApiError('Failed to obtain Shopify Admin access token via client credentials', {
+        statusCode: resp.status || 401,
+        code: 'SHOPIFY_TOKEN_EXCHANGE_ERROR',
+      });
+    }
+
+    cachedToken = data.access_token;
+    const expiresInSec = Number(data.expires_in) || 86400;
+    cachedExpiresAtMs = now + expiresInSec * 1000;
+    logger.info('Obtained Shopify Admin token via client_credentials grant', {
+      shopDomain: config.shopDomain,
+      expiresInSec,
+    });
+    return cachedToken;
+  }
+
   async function graphql(query, variables = {}, { operationName = 'GraphQLOperation' } = {}) {
     assertShopifyApiConfig(config);
 
     const endpoint = `https://${config.shopDomain}/admin/api/${config.apiVersion}/graphql.json`;
     const maxRetries = Math.max(0, config.maxRetries ?? 3);
+    let refreshedAfter401 = false;
 
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+      const token = await resolveAccessToken(refreshedAfter401);
       let response;
       try {
         response = await fetchFn(endpoint, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-Shopify-Access-Token': config.accessToken,
+            'X-Shopify-Access-Token': token,
           },
           body: JSON.stringify({ query, variables }),
         });
@@ -71,6 +116,12 @@ export function createShopifyClient(config, { fetchFn = fetch, sleepFn = sleep }
           code: 'SHOPIFY_NETWORK_ERROR',
           details: networkErr.message,
         });
+      }
+
+      if (response.status === 401 && !config.accessToken && !refreshedAfter401 && attempt < maxRetries) {
+        refreshedAfter401 = true;
+        cachedToken = '';
+        continue;
       }
 
       if (response.status === 401 || response.status === 403) {

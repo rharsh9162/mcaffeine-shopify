@@ -109,11 +109,19 @@ part2-product-api/
 
 ## How to Get Shopify Admin API Credentials & Test Webhooks
 
-1. In your Shopify Dev Store Admin, go to **Settings → Apps and sales channels → Develop apps → Create an app**.
-2. Open **Configuration → Admin API integration → Configure**, enable:
-   `read_products`, `write_products`, `read_inventory`, `write_inventory`, `read_locations`, then click **Save**.
-3. Click **API credentials → Install app** and copy the **Admin API access token** (`shpat_...`) into `SHOPIFY_ADMIN_ACCESS_TOKEN` and the **API secret key** into `SHOPIFY_WEBHOOK_SECRET`.
-4. To test live webhooks locally, expose port `4001` via Cloudflare Tunnel (`npx cloudflared tunnel --url http://localhost:4001`) or `ngrok http 4001`, then go to **Settings → Notifications → Webhooks → Create webhook**:
+### Option A — Shopify Dev Dashboard (2026 Flow, Recommended)
+1. Go to [partners.shopify.com](https://partners.shopify.com/) → **Apps** (or **Dev Dashboard** at `dev.shopify.com`) → **Create app**.
+2. Under **Configuration / Versions → Access Scopes**, add:
+   `read_products,write_products,read_inventory,write_inventory,read_locations`
+   then **Release** and **Install** the app on `mcaffeine-assignment-dev.myshopify.com`.
+3. In the app's **Settings** page, copy **Client ID** and **Client Secret** into `part2-product-api/.env` (`SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET`, and `SHOPIFY_WEBHOOK_SECRET`). The server automatically exchanges and caches 24-hour tokens via `/admin/oauth/access_token`.
+
+### Option B — Legacy Admin Custom App (if enabled in your store)
+1. In Shopify Admin, go to **Settings → Apps and sales channels → Develop apps → Create an app**.
+2. Configure the 5 Admin API scopes above, **Install app**, and copy `SHOPIFY_ADMIN_ACCESS_TOKEN` (`shpat_...`) and `SHOPIFY_WEBHOOK_SECRET` into `.env`.
+
+### Registering Live Webhooks
+4. Expose port `4001` via Cloudflare Tunnel (`npx cloudflared tunnel --url http://localhost:4001`) or `ngrok http 4001`, then go to **Settings → Notifications → Webhooks → Create webhook**:
    - Event: **Product update** (`products/update`)
    - Format: **JSON**
    - URL: `https://<your-tunnel-url>/api/webhooks/products-update`
