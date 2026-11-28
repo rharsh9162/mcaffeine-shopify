@@ -75,35 +75,35 @@ cd part3-master-logs/dashboard && npm install && npm run build
 
 ### Part 1 — Shopify Storefront & Theme Editor (`SHOPIFY Screenshots/Shopify Store/`)
 
-#### 1. Products Listing Mode (Desktop) — `Screenshot (44).png`
+#### 1. Storefront Hero Banner (`Mcaffeine Store`) — `Screenshot (62).png`
+Displays the `mcaffeine-assignment-dev` storefront hero banner (`Mcaffeine Store` with `Shop products` CTA).  
+File: [Screenshot (62).png](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%20(62).png)
+
+![Part 1 Storefront Hero Banner](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%20(62).png)
+
+#### 2. Products Listing Mode (Desktop) — `Screenshot (44).png`
 Displays `Featured Gear` with 4 product cards in a row, Sale badge, compare-at strikethrough pricing, CTA button, and Prev/Next slider navigation.  
 File: [Screenshot (44).png](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%20(44).png)
 
 ![Part 1 Products Mode Desktop](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%20(44).png)
 
-#### 2. Collections Listing Mode (Desktop) — `Screenshot (45).png`
+#### 3. Collections Listing Mode (Desktop) — `Screenshot (45).png`
 Displays `Shop by Collection` dynamically rendering `Hydrogen` and `Automated Collection` cards with collection images and links.  
 File: [Screenshot (45).png](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%20(45).png)
 
 ![Part 1 Collections Mode Desktop](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%20(45).png)
 
-#### 3. Pages Listing Mode with Custom Images (Desktop) — `Screenshot (46).png`
-Displays `Helpful Resources` rendering `page_item` blocks (`Your Privacy Choices`, `Shipping & Warranty Guide`, `Our Craft & Story`) with custom featured images and excerpts.  
-File: [Screenshot (46).png](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%20(46).png)
+#### 4. Blog Posts Listing (`News`) — `Screenshot (61).png`
+Displays the `News` blog articles (`How to Wax and Tune Your Snowboard at Home` and `5 Winter Layering Tips for Sub-Zero Slopes`) with published dates and excerpts.  
+File: [Screenshot (61).png](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%20(61).png)
 
-![Part 1 Pages Mode Custom Images](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%20(46).png)
+![Part 1 Blog Articles View](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%20(61).png)
 
-#### 4. Pages Listing Mode Missing-Image Fallback (Desktop) — `Screenshot 2026-11-28 113336.png`
-Demonstrates graceful fallback to clean inline SVG placeholders when pages do not have custom images configured.  
-File: [Screenshot 2026-11-28 113336.png](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%202026-11-28%20113336.png)
+#### 5. Pages Listing Mode (Desktop, 4 Cards) — `Screenshot (63).png`
+Displays the `Pages` listing section rendering 4 page cards (`Your Privacy Choices`, `Shipping & Warranty Guide`, `Our Craft & Story`, and `About us`) with custom featured images and excerpts.  
+File: [Screenshot (63).png](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%20(63).png)
 
-![Part 1 Pages Mode SVG Fallback](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%202026-11-28%20113336.png)
-
-#### 5. Theme Editor Empty-State Guard (`request.design_mode`) — `Screenshot (47).png`
-Shows the helpful configuration prompt inside the Theme Editor when no items are selected yet, while collapsing cleanly on the live storefront.  
-File: [Screenshot (47).png](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%20(47).png)
-
-![Part 1 Theme Editor Empty State](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%20(47).png)
+![Part 1 Pages Mode Desktop](./SHOPIFY%20Screenshots/Shopify%20Store/Screenshot%20(63).png)
 
 #### 6. Mobile Responsive Horizontal Slider — `Screenshot (48).png`
 Shows `Shop by Collection` on a mobile viewport with `1.25` peek-next card sizing, touch swipe track, Prev/Next buttons, and zero horizontal page overflow.  
